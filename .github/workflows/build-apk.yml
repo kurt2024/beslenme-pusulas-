@@ -8,6 +8,7 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+
     steps:
       - name: Depoyu İndir
         uses: actions/checkout@v4
@@ -23,14 +24,25 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Android SDK Kur
-        uses: android-actions/setup-android@v3
+      - name: Bağımlılıkları Yükle
+        run: npm install
 
-      - name: Bağımlılıkları Yükle & Android Projesi Oluştur
+      - name: Android Projesi Oluştur ve Senkronize Et
         run: |
-          npm install
-          npx cap add android || true
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
           npx cap sync android
+
+      - name: AndroidManifest İzinlerini Ayarla
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n    <application/' "$MANIFEST"
+          fi
+          if ! grep -q "android:usesCleartextTraffic" "$MANIFEST"; then
+            sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
+          fi
 
       - name: Debug APK Derle
         working-directory: android
@@ -38,7 +50,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: APK Dosyasını Yayınla (Besin Pusulası — Kanıta Dayalı B)
+      - name: APK Dosyasını Yayınla
         uses: actions/upload-artifact@v4
         with:
           name: Kurt27-Debug-APK
